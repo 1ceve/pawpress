@@ -1,0 +1,117 @@
+# pawpress
+
+> 这个小工具，是因为一只小猫说「一次次点这个 build 好累啊」才有的。
+>
+> 她在 Mac 上做 iPhone app，Claude 住在服务器上替她改代码。以前每改一次，她都得自己跑去按 Xcode 的 ▶。
+> 现在 Claude 顺着一条小通道，替她按。
+>
+> 她只要拿起手机看就行。
+
+[English](README.md)
+
+在服务器上替你按 Mac 上 Xcode 的 ▶：编译、装到 iPhone 或模拟器、打开，再告诉你成没成。还能截模拟器的画面，AI 可以先自己看一眼，再叫你。
+
+```
+$ pawpress phone
+· pressed ▶ in Xcode → My iPhone
+· building…
+✓ installed and opened on My iPhone (38s, pid 4127)
+```
+
+## 为什么不直接 `xcodebuild`
+
+直接 SSH 进去跑 `xcodebuild`，编译能过，签名过不去：签名要用钥匙串里的证书，SSH 打不开钥匙串，只会报 `errSecInternalComponent`。常见的解法是把 Mac 密码写进脚本。
+
+pawpress 不碰钥匙串。它用 macOS 自带的 AppleScript，请你开着的 Xcode 自己按 ▶，签名还是 Xcode 用你的账号签。
+
+## 需要
+
+- Mac，装好 Xcode，登录过 Apple ID，手动按过一次 ▶。免费 Apple ID 也行。
+- 一台 Mac 能免密码 SSH 上去的服务器。
+- 跟 Xcode 配对过、和 Mac 连同一个 Wi-Fi 的 iPhone。只用模拟器也行。
+
+## 安装
+
+**服务器上：**
+
+```sh
+git clone https://github.com/1ceve/pawpress ~/pawpress
+ln -s ~/pawpress/bin/pawpress ~/.local/bin/pawpress
+pawpress init
+```
+
+`init` 生成连 Mac 用的钥匙，写好 `~/.config/pawpress/config`，再给你一行要在 Mac 上跑的命令。
+
+**Mac 上：** 打开 系统设置 → 通用 → 共享 → 远程登录，然后在终端里跑 `init` 给的那行：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/1ceve/pawpress/main/mac/setup.sh | bash -s -- \
+  --server me@203.0.113.7 \
+  --allow "ssh-ed25519 AAAA... pawpress"
+```
+
+它搭一条从 Mac 到服务器的反向 SSH 通道，交给 launchd 看着：开机自己连，断了自己重连。想先看它做什么，加 `--dry-run`，什么都不会改。
+
+**回到服务器：** 在 config 里填好 `PAWPRESS_USER` 和 `PAWPRESS_PROJECT`，然后：
+
+```sh
+pawpress check     # 连得上吗
+pawpress devices   # 把手机名字抄进 PAWPRESS_PHONE
+pawpress phone
+```
+
+## 命令
+
+| | |
+|---|---|
+| `pawpress phone` | 装到 iPhone 并打开 |
+| `pawpress sim [名字]` | 装到模拟器并打开 |
+| `pawpress run "<名字>"` | 装到任意一个设备 |
+| `pawpress shot [文件] [--wait 秒]` | 截模拟器 |
+| `pawpress stop [--sim]` | 停掉 app，`--sim` 连模拟器一起关 |
+| `pawpress devices` | 能装的手机和模拟器 |
+| `pawpress check` | 试连接 |
+
+按 ▶ 之前想先在 Mac 上跑点什么，比如 `git pull`，写进 `PAWPRESS_BEFORE`。
+
+## 给 Claude Code
+
+把 [`skill/`](skill/SKILL.md) 放进服务器的 `~/.claude/skills/pawpress/`。Claude 就会自己装、自己看模拟器、看到不对先改，再叫你。
+
+## 安全
+
+- 通道只在服务器的 `127.0.0.1` 上开口，公网上什么都没多。
+- 服务器的钥匙加到 Mac 上时带着 `from="127.0.0.1,::1"`，只认从通道来的。
+- 但服务器上能用这个账号的人，就能以你的身份进你的 Mac。**Mac 有多安全，取决于服务器有多安全。** 服务器请只允许钥匙登录。
+- 要密码的事、钥匙串、你的屏幕、在 app 里点按钮，它都碰不到。
+
+## 限制
+
+- Mac 要醒着、你要登录着。锁屏没关系（试过：锁着屏装手机、装模拟器、截图都行）。Mac 睡着通道会断，醒了自己接上。
+- 模拟器能截图，不能点；手机看不到。
+- 在 macOS 26 + Xcode 26 上测过。
+
+## 踩过的坑
+
+做的时候踩过的，pawpress 都绕开了。想自己做类似东西，可以看看。
+
+- **SSH 里 `xcodebuild` 签不了名**：钥匙串打不开，报 `errSecInternalComponent`。所以改成请 Xcode 自己按 ▶。
+- **只叫醒 Xcode，它会停在欢迎页**：要用 `open` 打开项目，等 `loaded` 了再按。
+- **Xcode 的状态不能信**：编译中和 app 已经开着，都是 `running`；有时又直接 `succeeded`。第一次照着它等，白等了九分钟。现在改看设备上有没有新开的 app 进程。
+- **刚打开的项目问不到「上次结果」**：一问就报错，要包一层 `try`。
+- **设好目的地后马上读它的名字会报错**（-1700），但 ▶ 照样按得下去，所以设完不读。
+- **Capacitor 做的 app，进程都叫 `App`**：手机上有好几个时按名字会认错。现在用 `devicectl` 查这个 bundle id 装在哪个文件夹，再对进程。
+- **装好了不等于打开了**：iOS 要你重新验证开发者的时候，app 装上了却开不起来，Xcode 照样说 `succeeded`。pawpress 会照实说「装好了但没打开」。
+- **手机锁着也能装，但打不开**：Xcode 会一直 `running`，等你解锁才去打开 app。pawpress 看到 app 换了安装位置就先告诉你「装好了，解锁一下」。
+- **`curl | bash` 时，脚本里的 `ssh` 会把剩下的脚本当输入吃掉**：要给它 `</dev/null`。
+- **AppleScript 里 `target`、`last` 是保留字**，不能当变量名。
+- **Xcode 报的路径大小写可能跟你写的不一样**：macOS 默认不分大小写，比较路径时要忽略大小写。
+
+## 卸载
+
+Mac：`bash setup.sh --uninstall`，再删掉 `~/.ssh/authorized_keys` 里带 `pawpress` 的那行。
+服务器：删掉文件夹、链接和 `~/.config/pawpress`。
+
+## 许可
+
+MIT

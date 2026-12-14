@@ -1,0 +1,131 @@
+# pawpress
+
+> This little tool exists because a kitten said: "pressing build over and over is so tiring."
+>
+> She makes an iPhone app on her Mac. Claude lives on a server and edits the code for her.
+> Every time something changed, she had to walk over and press ▶ in Xcode herself.
+> Now Claude follows a small tunnel to her Mac and presses it for her.
+>
+> All she has to do is pick up her phone and look.
+
+[中文](README.zh.md)
+
+Press ▶ in Xcode on your Mac, from your server: build, install on an iPhone or simulator, open it,
+and find out whether it worked. It can also screenshot the simulator, so an AI agent can check its
+own work before calling you over.
+
+```
+$ pawpress phone
+· pressed ▶ in Xcode → My iPhone
+· building…
+✓ installed and opened on My iPhone (38s, pid 4127)
+```
+
+## Why not just `xcodebuild`
+
+Run `xcodebuild` over SSH and the build works, but signing doesn't: it needs the certificate in
+your keychain, SSH can't unlock the keychain, and you get `errSecInternalComponent`. The usual fix
+is putting your Mac password in a script.
+
+pawpress never touches the keychain. It uses AppleScript, built into macOS, to ask the Xcode you
+already have open to press ▶. Xcode signs with your account, as always.
+
+## Requirements
+
+- A Mac with Xcode, signed in to your Apple ID, where you've pressed ▶ by hand once. A free Apple ID works.
+- A server your Mac can SSH into without a password.
+- An iPhone paired with Xcode, on the same Wi-Fi as the Mac. Or just simulators.
+
+## Install
+
+**On the server:**
+
+```sh
+git clone https://github.com/1ceve/pawpress ~/pawpress
+ln -s ~/pawpress/bin/pawpress ~/.local/bin/pawpress
+pawpress init
+```
+
+`init` makes a key for reaching the Mac, writes `~/.config/pawpress/config`, and prints a line to
+run on the Mac.
+
+**On the Mac:** turn on System Settings → General → Sharing → Remote Login, then run the line
+`init` printed:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/1ceve/pawpress/main/mac/setup.sh | bash -s -- \
+  --server me@203.0.113.7 \
+  --allow "ssh-ed25519 AAAA... pawpress"
+```
+
+It sets up a reverse SSH tunnel from the Mac to your server, kept alive by launchd: it starts at
+login and reconnects when it drops. Add `--dry-run` to see what it would do without changing
+anything.
+
+**Back on the server:** fill in `PAWPRESS_USER` and `PAWPRESS_PROJECT` in the config, then:
+
+```sh
+pawpress check     # can we reach the Mac?
+pawpress devices   # copy your phone's name into PAWPRESS_PHONE
+pawpress phone
+```
+
+## Commands
+
+| | |
+|---|---|
+| `pawpress phone` | install on your iPhone and open it |
+| `pawpress sim [name]` | install on a simulator and open it |
+| `pawpress run "<name>"` | install on any run destination |
+| `pawpress shot [file] [--wait N]` | screenshot the simulator |
+| `pawpress stop [--sim]` | stop the app; `--sim` also shuts the simulator down |
+| `pawpress devices` | phones and simulators you can install on |
+| `pawpress check` | test the connection |
+
+To run something on the Mac before pressing ▶, such as `git pull`, set `PAWPRESS_BEFORE`.
+
+## For Claude Code
+
+Put [`skill/`](skill/SKILL.md) in `~/.claude/skills/pawpress/` on the server. Claude will install,
+look at the simulator, fix what's off, and then call you.
+
+## Security
+
+- The tunnel only opens a port on the server's `127.0.0.1`. Nothing new faces the internet.
+- The server's key is added to the Mac with `from="127.0.0.1,::1"`, so it only works through the tunnel.
+- But anyone who can use that account on the server can log in to your Mac as you.
+  **Your Mac is as safe as your server.** Allow only key logins there.
+- It can't do anything that needs your password, read your keychain, see your screen, or click in apps.
+
+## Limits
+
+- The Mac must be awake with you logged in. A locked screen is fine (tested: phone install,
+  simulator install and screenshots all work while locked). The tunnel drops while the Mac sleeps
+  and reconnects when it wakes.
+- Simulators can be screenshotted, not tapped. The phone can't be seen.
+- Tested on macOS 26 with Xcode 26.
+
+## Things we tripped over
+
+pawpress already works around all of these. Useful if you're building something similar.
+
+- **`xcodebuild` over SSH can't sign**: the keychain stays locked, `errSecInternalComponent`. Hence asking Xcode to press ▶.
+- **Waking Xcode alone leaves it on the welcome window**: `open` the project and wait for `loaded`.
+- **Xcode's status can't be trusted**: it's `running` both while building and while the app is open, and sometimes jumps straight to `succeeded`. Waiting on it once cost us nine minutes. pawpress watches for a new app process on the device instead.
+- **A freshly opened project has no "last result" yet**: asking for one throws, so wrap it in `try`.
+- **Reading the run destination's name right after setting it throws** (-1700), though ▶ still works. So don't read it back.
+- **Every Capacitor app's process is called `App`**: with several on one phone, matching by name picks the wrong one. pawpress asks `devicectl` where this bundle id is installed and matches that folder.
+- **Installed isn't opened**: when iOS wants you to verify the developer again, the app installs but can't open, and Xcode still says `succeeded`. pawpress says "installed, but it didn't open".
+- **A locked phone still installs, but won't open**: Xcode stays `running` until you unlock it, then opens the app. pawpress notices the app's new install folder and tells you right away.
+- **Under `curl | bash`, an `ssh` inside the script eats the rest of the script as input**: give it `</dev/null`.
+- **`target` and `last` are reserved words in AppleScript**: don't use them as variable names.
+- **Xcode may report a path in different case than you wrote it**: macOS is case-insensitive by default, so compare paths ignoring case.
+
+## Uninstall
+
+Mac: `bash setup.sh --uninstall`, then delete the `pawpress` line in `~/.ssh/authorized_keys`.
+Server: delete the folder, the link, and `~/.config/pawpress`.
+
+## License
+
+MIT

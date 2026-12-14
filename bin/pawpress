@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# pawpress — press ▶ in Xcode on your Mac, from your server.
+# https://github.com/1ceve/pawpress
+set -euo pipefail
+
+VERSION=0.1.0
+REPO_RAW="${PAWPRESS_REPO_RAW:-https://raw.githubusercontent.com/1ceve/pawpress/main}"
+
+self=${BASH_SOURCE[0]}
+while [ -L "$self" ]; do
+	link=$(readlink "$self")
+	case "$link" in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+HERE=$(cd "$(dirname "$self")" && pwd)
+ON_MAC="$HERE/../libexec/on-mac.sh"
+
+CONFIG="${PAWPRESS_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/pawpress/config}"
+
+die() { echo "pawpress: $*" >&2; exit 1; }
+
+usage() {
+	cat <<'EOF'
+pawpress — press ▶ in Xcode on your Mac, from your server.
+
+  pawpress init              make a key and a config file, print the Mac setup line
+  pawpress check             can we reach the Mac? which Xcode, which devices
+  pawpress devices           everything Xcode can run on (phones and simulators)
+
+  pawpress phone             build, install and open on your phone
+  pawpress sim [name]        same, on a simulator (default from config)
+  pawpress run "<name>"      same, on any run destination by name
+
+  pawpress shot [file] [--wait N]
+                             screenshot the running simulator (default: pawpress-shot.png)
+  pawpress stop [--sim]      stop the app in Xcode; --sim also shuts the simulator down
+
+Config: ~/.config/pawpress/config  (or set PAWPRESS_CONFIG)
+EOF
+}
+
+load_config() {
+	[ -f "$CONFIG" ] || die "no config yet at $CONFIG — run: pawpress init"
+	PAWPRESS_HOST=127.0.0.1
+	PAWPRESS_PORT=60022
+	PAWPRESS_USER=""
+	PAWPRESS_KEY="$HOME/.ssh/pawpress_ed25519"
+	PAWPRESS_PROJECT=""
+	PAWPRESS_SCHEME=""
+	PAWPRESS_PHONE=""
+	PAWPRESS_SIM=""
+	PAWPRESS_BEFORE=""
+	PAWPRESS_TIMEOUT=600
+	PAWPRESS_SSH_OPTS=""
+	# shellcheck source=/dev/null
+	. "$CONFIG"
+	[ -n "$PAWPRESS_USER" ] || die "set PAWPRESS_USER (your user name on the Mac) in $CONFIG"
+}
+
+need_project() {
+	[ -n "$PAWPRESS_PROJECT" ] || die "set PAWPRESS_PROJECT (full path of the .xcodeproj or .xcworkspace on the Mac) in $CONFIG"
+}
+
+# Run one on-mac.sh command over the tunnel.
+mac() {
+	local args="" a
+	for a in "$@"; do args+=" $(printf '%q' "$a")"; done
+	# shellcheck disable=SC2086
+	ssh -i "$PAWPRESS_KEY" -p "$PAWPRESS_PORT" \
+		-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 \
+		-o StrictHostKeyChecking=accept-new $PAWPRESS_SSH_OPTS \
+		"$PAWPRESS_USER@$PAWPRESS_HOST" "/bin/bash -s --$args" <"$ON_MAC" ||
+		{
+			local code=$?
+			if [ "$code" = 255 ]; then
+				die "can't reach the Mac through the tunnel ($PAWPRESS_HOST:$PAWPRESS_PORT). Is it awake? Is the tunnel up?"
+			fi
+			return "$code"
+		}
+}
+
+cmd_init() {
+	local key="$HOME/.ssh/pawpress_ed25519"
+	mkdir -p "$(dirname "$CONFIG")" "$HOME/.ssh"
+	if [ ! -f "$key" ]; then
+		ssh-keygen -q -t ed25519 -N "" -C "pawpress" -f "$key"
+		echo "Made a key for reaching your Mac: $key"
+	fi
+	if [ ! -f "$CONFIG" ]; then
+		cat >"$CONFIG" <<EOF
+# pawpress config. Lines are bash: NAME="value".
+
+# Your user name on the Mac (run \`whoami\` there).
+PAWPRESS_USER=""
+
+# The tunnel's end on this server. Keep in sync with --port in the Mac setup.
+PAWPRESS_HOST=127.0.0.1
+PAWPRESS_PORT=60022
+PAWPRESS_KEY="$key"
+
+# Full path on the Mac of the .xcodeproj or .xcworkspace to run.
+PAWPRESS_PROJECT=""
+
+# Optional. Names exactly as \`pawpress devices\` shows them.
+PAWPRESS_PHONE=""
+PAWPRESS_SIM="iPhone 16 Pro"
+
+# Optional. Pick a scheme; empty = whatever is selected in Xcode.
+PAWPRESS_SCHEME=""
+
+# Optional. Runs on the Mac (in zsh, with your ~/.zshrc) before pressing ▶,
+# e.g. "cd ~/Code/MyApp && git pull && npx cap sync ios".
+PAWPRESS_BEFORE=""
+
+# Give up after this many seconds.
+PAWPRESS_TIMEOUT=600
+EOF
+		echo "Wrote $CONFIG — fill in PAWPRESS_USER and PAWPRESS_PROJECT."
+	fi
+	cat <<EOF
+
+Now, on the Mac, in Terminal:
+
+  curl -fsSL $REPO_RAW/mac/setup.sh | bash -s -- \\
+    --server <how your Mac logs in to this server, e.g. me@203.0.113.7> \\
+    --allow "$(cat "$key.pub")"
+
+Then here: pawpress check
+EOF
+}
+
+cmd_shot() {
+	local out="pawpress-shot.png" wait=0
+	while [ $# -gt 0 ]; do
+		case "$1" in
+			--wait) wait="${2:?--wait needs seconds}"; shift 2 ;;
+			*) out="$1"; shift ;;
+		esac
+	done
+	local tmp="$out.part"
+	if mac shot "$wait" >"$tmp" && [ "$(head -c 4 "$tmp" | od -An -tx1 | tr -d ' \n')" = "89504e47" ]; then
+		mv "$tmp" "$out"
+		echo "$out"
+	else
+		rm -f "$tmp"
+		exit 1
+	fi
+}
+
+cmd="${1:-help}"
+shift || true
+case "$cmd" in
+	help | -h | --help) usage ;;
+	version | --version) echo "pawpress $VERSION" ;;
+	init) cmd_init ;;
+	check) load_config && mac check "$PAWPRESS_PROJECT" && echo "✓ reached the Mac" ;;
+	devices) load_config && need_project && mac devices "$PAWPRESS_PROJECT" ;;
+	phone)
+		load_config && need_project
+		[ -n "$PAWPRESS_PHONE" ] || die "set PAWPRESS_PHONE in $CONFIG (see: pawpress devices)"
+		mac run "$PAWPRESS_PROJECT" "$PAWPRESS_PHONE" iphoneos "$PAWPRESS_SCHEME" "$PAWPRESS_TIMEOUT" "$PAWPRESS_BEFORE"
+		;;
+	sim)
+		load_config && need_project
+		name="${1:-$PAWPRESS_SIM}"
+		[ -n "$name" ] || die "which simulator? e.g. pawpress sim \"iPhone 16 Pro\" (see: pawpress devices)"
+		mac run "$PAWPRESS_PROJECT" "$name" iphonesimulator "$PAWPRESS_SCHEME" "$PAWPRESS_TIMEOUT" "$PAWPRESS_BEFORE"
+		;;
+	run)
+		load_config && need_project
+		[ $# -ge 1 ] || die "run where? e.g. pawpress run \"My iPhone\" (see: pawpress devices)"
+		mac run "$PAWPRESS_PROJECT" "$1" "${2:-}" "$PAWPRESS_SCHEME" "$PAWPRESS_TIMEOUT" "$PAWPRESS_BEFORE"
+		;;
+	shot) load_config && cmd_shot "$@" ;;
+	stop)
+		load_config
+		sim=0
+		[ "${1:-}" = "--sim" ] && sim=1
+		mac stop "$PAWPRESS_PROJECT" "$sim"
+		;;
+	*) usage >&2; exit 2 ;;
+esac
