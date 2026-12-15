@@ -116,7 +116,7 @@ pawpress phone
 */15 * * * * $HOME/.local/bin/pawpress renew >> $HOME/pawpress-renew.log 2>&1
 ```
 
-Mac 睡着、手机不在家，这一轮就跳过，等下一轮。想在续好时收到通知，在 config 里写 `PAWPRESS_NOTIFY`，比如给自己推一条。续完手机可能会让你验证开发者，去 设置 → 通用 → VPN 与设备管理 点一下。续签装的是 Mac 上当时的代码。
+到期时间记在服务器上，没到期就连 Mac 都不碰；过期以后才开始去看。Mac 睡着、手机不在家，这一轮就跳过，等下一轮。想在续好时收到通知，在 config 里写 `PAWPRESS_NOTIFY`，比如给自己推一条。续完手机可能会让你验证开发者，去 设置 → 通用 → VPN 与设备管理 点一下。续签装的是 Mac 上当时的代码。
 
 （刚写好，还没等到一次真的过期来验证。）
 

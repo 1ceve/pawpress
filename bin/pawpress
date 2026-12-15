@@ -158,11 +158,27 @@ stamp() { date '+%F %T'; }
 
 # Free Apple IDs sign for 7 days, and Xcode only signs a new one once the old one
 # has expired. So: check the expiry; if it's passed and the phone is around, press ▶.
+#
+# The expiry is remembered on this server, so until it passes we don't touch the
+# Mac at all (cron can run this every 15 minutes and the Mac hears nothing for a week).
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/pawpress"
+remember_expiry() { [ -n "$1" ] && mkdir -p "$STATE_DIR" && echo "$1" >"$STATE_DIR/expiry"; }
+
 cmd_renew() {
 	local force=0 line exp iso now
 	[ "${1:-}" = "--force" ] && force=1
-	line=$(mac expiry "$PAWPRESS_PROJECT")
 	now=$(date +%s)
+	if [ "$force" = 0 ] && [ -f "$STATE_DIR/expiry" ]; then
+		line=$(cat "$STATE_DIR/expiry")
+		exp=${line%% *}
+		if [ "${exp:-0}" -gt "$now" ] 2>/dev/null; then
+			# Quiet in cron; a word when someone runs it by hand.
+			[ -t 1 ] && echo "signed until ${line#* } ($(((exp - now) / 3600))h left), nothing to do"
+			return 0
+		fi
+	fi
+	line=$(mac expiry "$PAWPRESS_PROJECT")
+	remember_expiry "$line"
 	exp=${line%% *}
 	iso=${line#* }
 	if [ "$force" = 0 ] && [ -n "$line" ] && [ "$exp" -gt "$now" ]; then
@@ -179,6 +195,7 @@ cmd_renew() {
 		return 1
 	fi
 	line=$(mac expiry "$PAWPRESS_PROJECT")
+	remember_expiry "$line"
 	exp=${line%% *}
 	iso=${line#* }
 	if [ -z "$line" ] || [ "$exp" -le "$(date +%s)" ]; then

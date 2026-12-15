@@ -138,7 +138,8 @@ phone is around, it presses ▶ once. Let cron run it every 15 minutes:
 */15 * * * * $HOME/.local/bin/pawpress renew >> $HOME/pawpress-renew.log 2>&1
 ```
 
-If the Mac is asleep or the phone is away, that round is skipped and the next one tries again. To
+The expiry is remembered on the server, so until it passes the Mac isn't touched at all. After
+that, if the Mac is asleep or the phone is away, the round is skipped and the next one tries again. To
 hear when it's done, set `PAWPRESS_NOTIFY` in the config, e.g. to send yourself a push. Afterwards
 the phone may ask you to verify the developer: Settings → General → VPN & Device Management.
 Renewal installs whatever code is on the Mac at that moment.
