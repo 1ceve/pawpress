@@ -52,6 +52,7 @@ pawpress 不碰钥匙串。它用 macOS 自带的 AppleScript，请你开着的 
 
 ```sh
 git clone https://github.com/1ceve/pawpress ~/pawpress
+mkdir -p ~/.local/bin
 ln -s ~/pawpress/bin/pawpress ~/.local/bin/pawpress
 pawpress init
 ```

@@ -3,7 +3,7 @@
 # https://github.com/1ceve/pawpress
 set -euo pipefail
 
-VERSION=0.1.0
+VERSION=0.2.0
 REPO_RAW="${PAWPRESS_REPO_RAW:-https://raw.githubusercontent.com/1ceve/pawpress/main}"
 
 self=${BASH_SOURCE[0]}
@@ -31,7 +31,8 @@ pawpress — press ▶ in Xcode on your Mac, from your server.
   pawpress run "<name>"      same, on any run destination by name
 
   pawpress renew [--force]   if the phone build's free 7-day signature has expired, press ▶
-                             again so Xcode signs a new one (run it from cron)
+                             again so Xcode signs a new one (run it from cron).
+                             --force: ask the Mac instead of trusting the remembered date
 
   pawpress shot [file] [--wait N]
                              screenshot the running simulator (default: pawpress-shot.png)
@@ -162,11 +163,36 @@ stamp() { date '+%F %T'; }
 # The expiry is remembered on this server, so until it passes we don't touch the
 # Mac at all (cron can run this every 15 minutes and the Mac hears nothing for a week).
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/pawpress"
-remember_expiry() { [ -n "$1" ] && mkdir -p "$STATE_DIR" && echo "$1" >"$STATE_DIR/expiry"; }
+remember_expiry() {
+	if [ -n "$1" ]; then
+		mkdir -p "$STATE_DIR"
+		echo "$1" >"$STATE_DIR/expiry"
+	fi
+}
+
+# Only one pawpress at a time drives Xcode (say cron renews while you're installing).
+LOCK="$STATE_DIR/run.lock"
+take_lock() {
+	mkdir -p "$STATE_DIR"
+	if ! mkdir "$LOCK" 2>/dev/null; then
+		local pid
+		pid=$(cat "$LOCK/pid" 2>/dev/null || true)
+		if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+			return 1
+		fi
+		rm -rf "$LOCK" # left over from a run that died
+		mkdir "$LOCK" || return 1
+	fi
+	echo $$ >"$LOCK/pid"
+	trap 'rm -rf "$LOCK"' EXIT
+}
+lock_or_die() {
+	take_lock || die "another pawpress is already pressing ▶ (pid $(cat "$LOCK/pid" 2>/dev/null)); try again when it's done"
+}
 
 cmd_renew() {
 	local force=0 line exp iso now
-	[ "${1:-}" = "--force" ] && force=1
+	[ "${1:-}" = "--force" ] && force=1 # ask the Mac even if the remembered date says it's fine
 	now=$(date +%s)
 	if [ "$force" = 0 ] && [ -f "$STATE_DIR/expiry" ]; then
 		line=$(cat "$STATE_DIR/expiry")
@@ -177,16 +203,24 @@ cmd_renew() {
 			return 0
 		fi
 	fi
-	line=$(mac expiry "$PAWPRESS_PROJECT")
+	if ! line=$(mac expiry "$PAWPRESS_PROJECT"); then
+		echo "$(stamp) couldn't reach the Mac; will try again next time"
+		return 0
+	fi
 	remember_expiry "$line"
 	exp=${line%% *}
 	iso=${line#* }
-	if [ "$force" = 0 ] && [ -n "$line" ] && [ "$exp" -gt "$now" ]; then
+	# Pressing ▶ before it expires wouldn't help: Xcode keeps the old signature until then.
+	if [ -n "$line" ] && [ "$exp" -gt "$now" ]; then
 		echo "$(stamp) signed until $iso ($(((exp - now) / 3600))h left), nothing to do"
 		return 0
 	fi
 	if [ "$(mac phone-ready "$PAWPRESS_PHONE")" != "yes" ]; then
 		echo "$(stamp) signature expired (${iso:-never built}), but $PAWPRESS_PHONE isn't reachable; will try again next time"
+		return 0
+	fi
+	if ! take_lock; then
+		echo "$(stamp) signature expired, but another pawpress is pressing ▶ right now; will try again next time"
 		return 0
 	fi
 	echo "$(stamp) signature expired (${iso:-never built}), pressing ▶ to renew…"
@@ -220,17 +254,20 @@ case "$cmd" in
 	phone)
 		load_config && need_project
 		[ -n "$PAWPRESS_PHONE" ] || die "set PAWPRESS_PHONE in $CONFIG (see: pawpress devices)"
+		lock_or_die
 		mac run "$PAWPRESS_PROJECT" "$PAWPRESS_PHONE" iphoneos "$PAWPRESS_SCHEME" "$PAWPRESS_TIMEOUT" "$PAWPRESS_BEFORE"
 		;;
 	sim)
 		load_config && need_project
 		name="${1:-$PAWPRESS_SIM}"
 		[ -n "$name" ] || die "which simulator? e.g. pawpress sim \"iPhone 16 Pro\" (see: pawpress devices)"
+		lock_or_die
 		mac run "$PAWPRESS_PROJECT" "$name" iphonesimulator "$PAWPRESS_SCHEME" "$PAWPRESS_TIMEOUT" "$PAWPRESS_BEFORE"
 		;;
 	run)
 		load_config && need_project
 		[ $# -ge 1 ] || die "run where? e.g. pawpress run \"My iPhone\" (see: pawpress devices)"
+		lock_or_die
 		mac run "$PAWPRESS_PROJECT" "$1" "${2:-}" "$PAWPRESS_SCHEME" "$PAWPRESS_TIMEOUT" "$PAWPRESS_BEFORE"
 		;;
 	shot) load_config && cmd_shot "$@" ;;

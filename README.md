@@ -63,6 +63,7 @@ already have open to press ▶. Xcode signs with your account, as always.
 
 ```sh
 git clone https://github.com/1ceve/pawpress ~/pawpress
+mkdir -p ~/.local/bin
 ln -s ~/pawpress/bin/pawpress ~/.local/bin/pawpress
 pawpress init
 ```

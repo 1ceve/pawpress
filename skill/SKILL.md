@@ -35,8 +35,11 @@ command to run on the Mac before building, e.g. pulling the code).
 
 ## Things to know
 
-- Exit code 0 means it's built, installed and opened. On failure, the build errors are printed —
-  fix them and run again.
+- Exit code 0 means it's built and installed. Read the last line: "installed and opened", or
+  "installed, but it didn't open" (the phone is locked, or asking the user to verify the
+  developer — tell them). On failure, the build errors are printed: fix them and run again.
+- Only one pawpress drives Xcode at a time; if another one (e.g. cron renewing) is running, wait
+  and try again.
 - Don't replace this with `xcodebuild` over SSH: code signing needs the keychain, which an SSH
   session can't unlock (`errSecInternalComponent`). Driving the Xcode app avoids that.
 - The Mac must be awake, with the user logged in (a locked screen is fine). If it can't be
