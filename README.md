@@ -24,14 +24,17 @@ $ pawpress phone
 ## Why
 
 If your code is edited on a server, say by Claude Code or Codex living there, someone still has to
-walk to the Mac and press ▶ before the change shows up on the phone. When you're in bed, in another
-room, or just want to pick up the phone and look, that one click gets old fast.
+press ▶ on the Mac before the change shows up on the phone. When changes come often, clicking every
+time gets old.
 
 With pawpress:
 
-- the agent finishes a change and puts it on your phone; you just look
+- the agent finishes a change, installs it on your phone and opens it; you just pick up the phone.
+  Even sitting at the computer, you stop clicking
 - it can try a simulator first, check a screenshot, and fix the obvious before calling you
-- you don't have to be at the Mac: it only needs to be awake, on the same Wi-Fi as the phone
+- if you can talk to the agent from your phone too (Claude Code's Remote Control, an SSH app, a chat
+  bot), you don't need to be at the Mac at all: say it from bed, and the change lands on your phone.
+  The Mac just has to be awake, on the same Wi-Fi as the phone
 
 ## Why not just `xcodebuild`
 
