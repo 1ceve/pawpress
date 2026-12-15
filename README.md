@@ -179,6 +179,7 @@ pawpress already works around all of these. Useful if you're building something 
 - **Reading the run destination's name right after setting it throws** (-1700), though ▶ still works. So don't read it back.
 - **Every Capacitor app's process is called `App`**: with several on one phone, matching by name picks the wrong one. pawpress asks `devicectl` where this bundle id is installed and matches that folder.
 - **Installed isn't opened**: when iOS wants you to verify the developer again, the app installs but can't open, and Xcode still says `succeeded`. pawpress says "installed, but it didn't open".
+- **With a proxy / VPN on the phone, it often asks you to verify the developer again after installing**: iOS checks the developer with Apple (`ppq.apple.com`), and the proxy can get in the way. The same build opened straight away with the proxy off, and got stuck on verification with it on. Turn the proxy off to verify, or route `ppq.apple.com` direct.
 - **A locked phone still installs, but won't open**: Xcode stays `running` until you unlock it, then opens the app. pawpress notices the app's new install folder and tells you right away.
 - **Under `curl | bash`, an `ssh` inside the script eats the rest of the script as input**: give it `</dev/null`.
 - **`target` and `last` are reserved words in AppleScript**: don't use them as variable names.
