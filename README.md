@@ -85,6 +85,29 @@ pawpress devices   # copy your phone's name into PAWPRESS_PHONE
 pawpress phone
 ```
 
+## Getting the code onto the Mac
+
+The code is edited on the server, but Xcode builds the copy on the Mac, so the new code has to get
+there before ▶. The laziest way is to put it in the Xcode scheme, so it syncs whether pawpress
+presses ▶ or you do:
+
+1. In Xcode: Product → Scheme → Edit Scheme…
+2. Expand Build on the left → Pre-actions → ＋ at the bottom → New Run Script Action
+3. Paste one line, for example:
+
+```sh
+/bin/zsh -i -c 'cd ~/Code/MyApp && git pull' > /tmp/pawpress-sync.log 2>&1
+```
+
+Put whatever you use to move code inside the quotes: `git pull`, an `rsync` from the server, or your
+own script. `zsh -i` reads your `~/.zshrc`, so your aliases work too.
+
+If the sync fails (no network, say), the build still runs, with the last code. If something looks
+stale, check `/tmp/pawpress-sync.log`.
+
+If you'd rather not touch Xcode, set `PAWPRESS_BEFORE` in the config instead. Same effect, but it
+only runs when pawpress presses ▶.
+
 ## Commands
 
 | | |
@@ -97,7 +120,6 @@ pawpress phone
 | `pawpress devices` | phones and simulators you can install on |
 | `pawpress check` | test the connection |
 
-To run something on the Mac before pressing ▶, such as `git pull`, set `PAWPRESS_BEFORE`.
 
 ## For Claude Code
 

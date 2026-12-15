@@ -70,6 +70,24 @@ pawpress devices   # 把手机名字抄进 PAWPRESS_PHONE
 pawpress phone
 ```
 
+## 代码怎么到 Mac 上
+
+代码在服务器上改，Xcode 编的却是 Mac 上那份，所以按 ▶ 之前得先把新代码搬过去。最省事的是写进 Xcode 方案里，这样不管是 pawpress 按，还是你自己点，都会先同步：
+
+1. Xcode 菜单 Product → Scheme → Edit Scheme…
+2. 左边 Build 展开 → Pre-actions → 左下角 ＋ → New Run Script Action
+3. 贴进去一行，比如：
+
+```sh
+/bin/zsh -i -c 'cd ~/Code/MyApp && git pull' > /tmp/pawpress-sync.log 2>&1
+```
+
+引号里换成你平时搬代码的命令就行：`git pull`、从服务器 `rsync`，或者你自己写的小脚本。`zsh -i` 会读你的 `~/.zshrc`，里面的别名也能用。
+
+同步失败（比如没网）不会挡住编译，只是用上次的代码。看着没更新，就去看 `/tmp/pawpress-sync.log`。
+
+不想动 Xcode 的话，也可以在 config 里写 `PAWPRESS_BEFORE`，效果一样，只是只有 pawpress 按 ▶ 的时候才跑。
+
 ## 命令
 
 | | |
@@ -82,7 +100,6 @@ pawpress phone
 | `pawpress devices` | 能装的手机和模拟器 |
 | `pawpress check` | 试连接 |
 
-按 ▶ 之前想先在 Mac 上跑点什么，比如 `git pull`，写进 `PAWPRESS_BEFORE`。
 
 ## 给 Claude Code
 
