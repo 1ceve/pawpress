@@ -18,6 +18,16 @@ $ pawpress phone
 ✓ installed and opened on My iPhone (38s, pid 4127)
 ```
 
+## 为什么要它
+
+代码要是在服务器上改的，比如交给住在服务器上的 Claude Code、Codex，每改一次，还是得有人走到 Mac 前面按一下 ▶，手机上才看得到。人躺在床上、在别的房间，或者只想拿起手机看一眼的时候，这一下就很烦。
+
+有了 pawpress：
+
+- AI 改完代码，自己装到你手机上，你拿起来看就行
+- 它可以先装进模拟器、截图自己看一眼，明显不对的先改掉，再叫你
+- 你不用在 Mac 前面：Mac 醒着、手机和 Mac 连着同一个 Wi-Fi 就行
+
 ## 为什么不直接 `xcodebuild`
 
 直接 SSH 进去跑 `xcodebuild`，编译能过，签名过不去：签名要用钥匙串里的证书，SSH 打不开钥匙串，只会报 `errSecInternalComponent`。常见的解法是把 Mac 密码写进脚本。

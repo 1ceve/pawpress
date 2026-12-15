@@ -21,6 +21,18 @@ $ pawpress phone
 ✓ installed and opened on My iPhone (38s, pid 4127)
 ```
 
+## Why
+
+If your code is edited on a server, say by Claude Code or Codex living there, someone still has to
+walk to the Mac and press ▶ before the change shows up on the phone. When you're in bed, in another
+room, or just want to pick up the phone and look, that one click gets old fast.
+
+With pawpress:
+
+- the agent finishes a change and puts it on your phone; you just look
+- it can try a simulator first, check a screenshot, and fix the obvious before calling you
+- you don't have to be at the Mac: it only needs to be awake, on the same Wi-Fi as the phone
+
 ## Why not just `xcodebuild`
 
 Run `xcodebuild` over SSH and the build works, but signing doesn't: it needs the certificate in
