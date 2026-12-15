@@ -125,7 +125,25 @@ only runs when pawpress presses ▶.
 | `pawpress stop [--sim]` | stop the app; `--sim` also shuts the simulator down |
 | `pawpress devices` | phones and simulators you can install on |
 | `pawpress check` | test the connection |
+| `pawpress renew` | if the signature expired, press ▶ again to renew it (see below) |
 
+
+## Automatic renewal
+
+Apps signed with a free Apple ID last 7 days, and Xcode only signs a new one after the old one has
+expired. `pawpress renew` does just that: nothing while it's valid; once it has expired and the
+phone is around, it presses ▶ once. Let cron run it every 15 minutes:
+
+```sh
+*/15 * * * * $HOME/.local/bin/pawpress renew >> $HOME/pawpress-renew.log 2>&1
+```
+
+If the Mac is asleep or the phone is away, that round is skipped and the next one tries again. To
+hear when it's done, set `PAWPRESS_NOTIFY` in the config, e.g. to send yourself a push. Afterwards
+the phone may ask you to verify the developer: Settings → General → VPN & Device Management.
+Renewal installs whatever code is on the Mac at that moment.
+
+(Just written; it hasn't met a real expiry yet.)
 
 ## For Claude Code
 

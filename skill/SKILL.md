@@ -18,6 +18,7 @@ pawpress shot FILE --wait 5
                           screenshot the simulator into FILE (then read the image)
 pawpress stop --sim       stop the app and shut the simulator down
 pawpress phone            build → install → open on the user's iPhone
+pawpress renew            re-sign once the free 7-day signature has expired (meant for cron)
 ```
 
 Settings live in `~/.config/pawpress/config` (project path, phone name, simulator, optional

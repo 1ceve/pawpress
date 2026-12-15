@@ -306,6 +306,33 @@ end run' "$proj" 2>/dev/null || echo "starting")
 	done
 }
 
+# When the phone build's signature expires: "<epoch> <ISO date>", or nothing if
+# there's no phone build yet. Read from the profile Xcode embedded in the app.
+cmd_expiry() {
+	local app prov tmp d e
+	app=$(product_app "$1" iphoneos)
+	[ -n "$app" ] || return 0
+	prov="$app/embedded.mobileprovision"
+	[ -f "$prov" ] || return 0
+	tmp=$(mktemp -t pawpress)
+	security cms -D -i "$prov" >"$tmp" 2>/dev/null || true
+	d=$(plutil -extract ExpirationDate raw -o - "$tmp" 2>/dev/null || true)
+	rm -f "$tmp"
+	[ -n "$d" ] || return 0
+	e=$(date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$d" +%s 2>/dev/null) || return 0
+	echo "$e $d"
+}
+
+# Can Xcode reach the phone right now (paired, same network or plugged in)? yes / no
+cmd_phone_ready() {
+	if xcrun devicectl list devices 2>/dev/null |
+		awk -v n="$1" 'index($0, n "  ") == 1' | grep -Eq '[[:space:]]available'; then
+		echo yes
+	else
+		echo no
+	fi
+}
+
 cmd_shot() {
 	local wait="$1" tmp
 	[ "$wait" -gt 0 ] 2>/dev/null && sleep "$wait"
@@ -342,6 +369,8 @@ case "$cmd" in
 	devices) cmd_devices "$1" ;;
 	run) cmd_run "$1" "$2" "$3" "${4:-}" "${5:-600}" "${6:-}" ;;
 	shot) cmd_shot "${1:-0}" ;;
+	expiry) cmd_expiry "$1" ;;
+	phone-ready) cmd_phone_ready "$1" ;;
 	stop) cmd_stop "${1:-}" "${2:-0}" ;;
 	*) die "unknown command: $cmd" ;;
 esac

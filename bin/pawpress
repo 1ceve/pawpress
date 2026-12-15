@@ -30,6 +30,9 @@ pawpress — press ▶ in Xcode on your Mac, from your server.
   pawpress sim [name]        same, on a simulator (default from config)
   pawpress run "<name>"      same, on any run destination by name
 
+  pawpress renew [--force]   if the phone build's free 7-day signature has expired, press ▶
+                             again so Xcode signs a new one (run it from cron)
+
   pawpress shot [file] [--wait N]
                              screenshot the running simulator (default: pawpress-shot.png)
   pawpress stop [--sim]      stop the app in Xcode; --sim also shuts the simulator down
@@ -51,6 +54,7 @@ load_config() {
 	PAWPRESS_BEFORE=""
 	PAWPRESS_TIMEOUT=600
 	PAWPRESS_SSH_OPTS=""
+	PAWPRESS_NOTIFY=""
 	# shellcheck source=/dev/null
 	. "$CONFIG"
 	[ -n "$PAWPRESS_USER" ] || die "set PAWPRESS_USER (your user name on the Mac) in $CONFIG"
@@ -113,6 +117,10 @@ PAWPRESS_BEFORE=""
 
 # Give up after this many seconds.
 PAWPRESS_TIMEOUT=600
+
+# Optional. Runs on this server after \`pawpress renew\` renews the signature, with
+# \$PAWPRESS_MESSAGE and \$PAWPRESS_EXPIRES (ISO date) set — e.g. to send yourself a push.
+PAWPRESS_NOTIFY=""
 EOF
 		echo "Wrote $CONFIG — fill in PAWPRESS_USER and PAWPRESS_PROJECT."
 	fi
@@ -146,6 +154,44 @@ cmd_shot() {
 	fi
 }
 
+stamp() { date '+%F %T'; }
+
+# Free Apple IDs sign for 7 days, and Xcode only signs a new one once the old one
+# has expired. So: check the expiry; if it's passed and the phone is around, press ▶.
+cmd_renew() {
+	local force=0 line exp iso now
+	[ "${1:-}" = "--force" ] && force=1
+	line=$(mac expiry "$PAWPRESS_PROJECT")
+	now=$(date +%s)
+	exp=${line%% *}
+	iso=${line#* }
+	if [ "$force" = 0 ] && [ -n "$line" ] && [ "$exp" -gt "$now" ]; then
+		echo "$(stamp) signed until $iso ($(((exp - now) / 3600))h left), nothing to do"
+		return 0
+	fi
+	if [ "$(mac phone-ready "$PAWPRESS_PHONE")" != "yes" ]; then
+		echo "$(stamp) signature expired (${iso:-never built}), but $PAWPRESS_PHONE isn't reachable; will try again next time"
+		return 0
+	fi
+	echo "$(stamp) signature expired (${iso:-never built}), pressing ▶ to renew…"
+	if ! mac run "$PAWPRESS_PROJECT" "$PAWPRESS_PHONE" iphoneos "$PAWPRESS_SCHEME" "$PAWPRESS_TIMEOUT" "$PAWPRESS_BEFORE"; then
+		echo "$(stamp) renew failed; will try again next time"
+		return 1
+	fi
+	line=$(mac expiry "$PAWPRESS_PROJECT")
+	exp=${line%% *}
+	iso=${line#* }
+	if [ -z "$line" ] || [ "$exp" -le "$(date +%s)" ]; then
+		echo "$(stamp) installed, but the signature still looks expired ($iso); will try again next time"
+		return 1
+	fi
+	echo "$(stamp) renewed: signed until $iso"
+	if [ -n "$PAWPRESS_NOTIFY" ]; then
+		PAWPRESS_MESSAGE="pawpress renewed $PAWPRESS_PHONE, signed until $iso" PAWPRESS_EXPIRES="$iso" \
+			bash -c "$PAWPRESS_NOTIFY" || echo "$(stamp) (notify command failed)"
+	fi
+}
+
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
@@ -171,6 +217,11 @@ case "$cmd" in
 		mac run "$PAWPRESS_PROJECT" "$1" "${2:-}" "$PAWPRESS_SCHEME" "$PAWPRESS_TIMEOUT" "$PAWPRESS_BEFORE"
 		;;
 	shot) load_config && cmd_shot "$@" ;;
+	renew)
+		load_config && need_project
+		[ -n "$PAWPRESS_PHONE" ] || die "set PAWPRESS_PHONE in $CONFIG (see: pawpress devices)"
+		cmd_renew "$@"
+		;;
 	stop)
 		load_config
 		sim=0

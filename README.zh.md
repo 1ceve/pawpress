@@ -105,7 +105,20 @@ pawpress phone
 | `pawpress stop [--sim]` | 停掉 app，`--sim` 连模拟器一起关 |
 | `pawpress devices` | 能装的手机和模拟器 |
 | `pawpress check` | 试连接 |
+| `pawpress renew` | 签名过期了就重新按一次 ▶ 续上（见下面） |
 
+
+## 自动续签
+
+免费 Apple ID 签的 app 只能用 7 天，而且 Xcode 要等过期以后再按 ▶ 才会签新的。`pawpress renew` 只干这一件事：没过期，什么都不做；过期了、手机也在，就按一次 ▶。交给 cron 每 15 分钟跑一次：
+
+```sh
+*/15 * * * * $HOME/.local/bin/pawpress renew >> $HOME/pawpress-renew.log 2>&1
+```
+
+Mac 睡着、手机不在家，这一轮就跳过，等下一轮。想在续好时收到通知，在 config 里写 `PAWPRESS_NOTIFY`，比如给自己推一条。续完手机可能会让你验证开发者，去 设置 → 通用 → VPN 与设备管理 点一下。续签装的是 Mac 上当时的代码。
+
+（刚写好，还没等到一次真的过期来验证。）
 
 ## 给 Claude Code
 
