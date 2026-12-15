@@ -36,6 +36,12 @@ With pawpress:
   bot), you don't need to be at the Mac at all: say it from bed, and the change lands on your phone.
   The Mac just has to be awake, on the same Wi-Fi as the phone
 
+### When you need it
+
+- **You changed native code** (the SwiftUI or UIKit parts): it has to be reinstalled, so yes
+- **A web-based app with the web files bundled inside** (Capacitor's default): even a web change needs a reinstall, so yes
+- **A web-based app that loads its pages from your server**: web changes show up when you reopen the app, so no; only native changes need it
+
 ## Why not just `xcodebuild`
 
 Run `xcodebuild` over SSH and the build works, but signing doesn't: it needs the certificate in

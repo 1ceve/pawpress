@@ -28,6 +28,12 @@ $ pawpress phone
 - 它可以先装进模拟器、截图自己看一眼，明显不对的先改掉，再叫你
 - 你要是在手机上也能跟 AI 说话（比如 Claude Code 的 Remote Control、手机上的 SSH app、聊天机器人），连 Mac 前面都不用去：躺在床上说一句，改好就装到手机上了。Mac 醒着、手机和 Mac 连同一个 Wi-Fi 就行
 
+### 什么时候用得上
+
+- **改了原生代码**（SwiftUI、UIKit 写的部分）：要重新装，用得上
+- **网页做的 app，网页文件打包在 app 里**（Capacitor 默认就是这样）：改网页也要重新装，用得上
+- **网页做的 app，但 app 打开的是服务器上的网址**：改了网页，重开 app 就是新的，用不着；只有改到原生那部分才用得上
+
 ## 为什么不直接 `xcodebuild`
 
 直接 SSH 进去跑 `xcodebuild`，编译能过，签名过不去：签名要用钥匙串里的证书，SSH 打不开钥匙串，只会报 `errSecInternalComponent`。常见的解法是把 Mac 密码写进脚本。
