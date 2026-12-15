@@ -333,6 +333,45 @@ cmd_phone_ready() {
 	fi
 }
 
+# --- popup: a glass card on the Mac's screen (mac/popup.swift, built here on first use)
+POPUP_DIR="$HOME/Library/Application Support/pawpress"
+POPUP_APP="$POPUP_DIR/Popup.app"
+
+cmd_popup_sha() { cat "$POPUP_DIR/popup.sha" 2>/dev/null || true; }
+
+# The server has just written the source to $POPUP_DIR/popup.swift.
+cmd_popup_build() {
+	local sha="$1"
+	mkdir -p "$POPUP_APP/Contents/MacOS"
+	cat >"$POPUP_APP/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.pawpress.popup</string>
+<key>CFBundleExecutable</key><string>Popup</string>
+<key>CFBundleName</key><string>pawpress</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
+</dict></plist>
+PLIST
+	xcrun swiftc -O -parse-as-library "$POPUP_DIR/popup.swift" -o "$POPUP_APP/Contents/MacOS/Popup" >&2 ||
+		die "couldn't build the popup (it needs macOS 26 and Xcode 26)"
+	echo "$sha" >"$POPUP_DIR/popup.sha"
+}
+
+# $1: the card as base64 JSON. Prints the clicked button (nothing if none).
+cmd_popup() {
+	local tmp
+	need_gui
+	[ -x "$POPUP_APP/Contents/MacOS/Popup" ] || die "the popup isn't built yet"
+	tmp=$(mktemp -d -t pawpress)
+	printf '%s' "$1" | base64 -D >"$tmp/card.json"
+	open -n -W "$POPUP_APP" --args "$tmp/card.json"
+	cat "$tmp/result.txt" 2>/dev/null || true
+	rm -rf "$tmp"
+}
+
 cmd_shot() {
 	local wait="$1" tmp
 	[ "$wait" -gt 0 ] 2>/dev/null && sleep "$wait"
@@ -370,6 +409,9 @@ case "$cmd" in
 	run) cmd_run "$1" "$2" "$3" "${4:-}" "${5:-600}" "${6:-}" ;;
 	shot) cmd_shot "${1:-0}" ;;
 	expiry) cmd_expiry "$1" ;;
+	popup-sha) cmd_popup_sha ;;
+	popup-build) cmd_popup_build "$1" ;;
+	popup) cmd_popup "$1" ;;
 	phone-ready) cmd_phone_ready "$1" ;;
 	stop) cmd_stop "${1:-}" "${2:-0}" ;;
 	*) die "unknown command: $cmd" ;;

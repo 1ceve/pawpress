@@ -127,6 +127,7 @@ only runs when pawpress presses ▶.
 | `pawpress devices` | phones and simulators you can install on |
 | `pawpress check` | test the connection |
 | `pawpress renew` | if the signature expired, press ▶ again to renew it (see below) |
+| `pawpress popup "text" [button…]` | show a little card on the Mac (see below) |
 
 
 ## Automatic renewal
@@ -146,6 +147,20 @@ the phone may ask you to verify the developer: Settings → General → VPN & De
 Renewal installs whatever code is on the Mac at that moment.
 
 (Just written; it hasn't met a real expiry yet.)
+
+## Bonus: a little popup
+
+`pawpress popup` shows a small Liquid Glass card on the Mac's screen and prints the button you
+click. An agent can say "it's on your phone", or ask you something with a couple of buttons:
+
+```sh
+$ pawpress popup "It's on your phone. Take a look?" "Looked" "Later"
+Looked
+```
+
+The first time, it's built on the Mac in a few seconds. If nobody clicks (5 minutes by default,
+`--timeout` to change) or you press Esc, it prints nothing and exits with 3. `--title` changes the
+small line on top. Needs macOS 26.
 
 ## For Claude Code
 

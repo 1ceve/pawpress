@@ -3,7 +3,7 @@
 # https://github.com/1ceve/pawpress
 set -euo pipefail
 
-VERSION=0.2.0
+VERSION=0.3.0
 REPO_RAW="${PAWPRESS_REPO_RAW:-https://raw.githubusercontent.com/1ceve/pawpress/main}"
 
 self=${BASH_SOURCE[0]}
@@ -13,6 +13,7 @@ while [ -L "$self" ]; do
 done
 HERE=$(cd "$(dirname "$self")" && pwd)
 ON_MAC="$HERE/../libexec/on-mac.sh"
+POPUP_SRC="$HERE/../mac/popup.swift"
 
 CONFIG="${PAWPRESS_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/pawpress/config}"
 
@@ -33,6 +34,10 @@ pawpress — press ▶ in Xcode on your Mac, from your server.
   pawpress renew [--force]   if the phone build's free 7-day signature has expired, press ▶
                              again so Xcode signs a new one (run it from cron).
                              --force: ask the Mac instead of trusting the remembered date
+
+  pawpress popup "message" [button ...] [--title T] [--timeout SECONDS]
+                             show a little glass card on the Mac; prints the button clicked
+                             (exit 3 if nobody clicked)
 
   pawpress shot [file] [--wait N]
                              screenshot the running simulator (default: pawpress-shot.png)
@@ -65,15 +70,19 @@ need_project() {
 	[ -n "$PAWPRESS_PROJECT" ] || die "set PAWPRESS_PROJECT (full path of the .xcodeproj or .xcworkspace on the Mac) in $CONFIG"
 }
 
-# Run one on-mac.sh command over the tunnel.
-mac() {
-	local args="" a
-	for a in "$@"; do args+=" $(printf '%q' "$a")"; done
+mac_ssh() {
 	# shellcheck disable=SC2086
 	ssh -i "$PAWPRESS_KEY" -p "$PAWPRESS_PORT" \
 		-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 \
 		-o StrictHostKeyChecking=accept-new $PAWPRESS_SSH_OPTS \
-		"$PAWPRESS_USER@$PAWPRESS_HOST" "/bin/bash -s --$args" <"$ON_MAC" ||
+		"$PAWPRESS_USER@$PAWPRESS_HOST" "$@"
+}
+
+# Run one on-mac.sh command over the tunnel.
+mac() {
+	local args="" a
+	for a in "$@"; do args+=" $(printf '%q' "$a")"; done
+	mac_ssh "/bin/bash -s --$args" <"$ON_MAC" ||
 		{
 			local code=$?
 			if [ "$code" = 255 ]; then
@@ -152,6 +161,56 @@ cmd_shot() {
 	else
 		rm -f "$tmp"
 		exit 1
+	fi
+}
+
+json_str() {
+	local s=$1
+	s=${s//\\/\\\\}
+	s=${s//\"/\\\"}
+	s=${s//$'\n'/\\n}
+	s=${s//$'\r'/\\r}
+	s=${s//$'\t'/\\t}
+	printf '"%s"' "$s"
+}
+
+sha_of() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1; }
+
+# pawpress popup "message" [button ...] [--title T] [--timeout SECONDS]
+cmd_popup() {
+	local message="" title="pawpress" timeout=300 buttons="" first=1 sha json choice
+	while [ $# -gt 0 ]; do
+		case "$1" in
+			--title) title="${2:?--title needs text}"; shift 2 ;;
+			--timeout) timeout="${2:?--timeout needs seconds}"; shift 2 ;;
+			*)
+				if [ "$first" = 1 ]; then
+					message=$1
+					first=0
+				else
+					buttons+="${buttons:+,}$(json_str "$1")"
+				fi
+				shift
+				;;
+		esac
+	done
+	[ -n "$message" ] || die "what should it say? e.g. pawpress popup \"It's on your phone\" \"Nice\""
+	case "$timeout" in '' | *[!0-9]*) die "--timeout must be whole seconds" ;; esac
+
+	# Build it on the Mac the first time, and again whenever popup.swift changes.
+	sha=$(sha_of "$POPUP_SRC")
+	if [ "$(mac popup-sha)" != "$sha" ]; then
+		echo "· building the popup on the Mac (first time only)…" >&2
+		mac_ssh 'mkdir -p "$HOME/Library/Application Support/pawpress" && cat >"$HOME/Library/Application Support/pawpress/popup.swift"' <"$POPUP_SRC"
+		mac popup-build "$sha"
+	fi
+
+	json="{\"title\":$(json_str "$title"),\"message\":$(json_str "$message"),\"buttons\":[${buttons:-\"OK\"}],\"timeout\":$timeout}"
+	choice=$(mac popup "$(printf '%s' "$json" | base64 | tr -d '\n')")
+	if [ -n "$choice" ]; then
+		echo "$choice"
+	else
+		exit 3 # nobody clicked
 	fi
 }
 
@@ -271,6 +330,7 @@ case "$cmd" in
 		mac run "$PAWPRESS_PROJECT" "$1" "${2:-}" "$PAWPRESS_SCHEME" "$PAWPRESS_TIMEOUT" "$PAWPRESS_BEFORE"
 		;;
 	shot) load_config && cmd_shot "$@" ;;
+	popup) load_config && cmd_popup "$@" ;;
 	renew)
 		load_config && need_project
 		[ -n "$PAWPRESS_PHONE" ] || die "set PAWPRESS_PHONE in $CONFIG (see: pawpress devices)"

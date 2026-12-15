@@ -19,6 +19,10 @@ pawpress shot FILE --wait 5
 pawpress stop --sim       stop the app and shut the simulator down
 pawpress phone            build → install → open on the user's iPhone
 pawpress renew            re-sign once the free 7-day signature has expired (meant for cron)
+pawpress popup "text" [button ...]
+                          a small card on the Mac's screen; prints the button clicked
+                          (exit 3 if nobody did). Use it sparingly — to say it's on the
+                          phone, or ask a quick question when the user is at the Mac.
 ```
 
 Settings live in `~/.config/pawpress/config` (project path, phone name, simulator, optional
