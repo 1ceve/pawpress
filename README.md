@@ -145,9 +145,11 @@ that, if the Mac is asleep or the phone is away, the round is skipped and the ne
 hear when it's done, set `PAWPRESS_NOTIFY` in the config, e.g. to send yourself a push.
 Renewal installs whatever code is on the Mac at that moment.
 
-A renewal comes with a new certificate, so the app won't open until you trust it once on the phone:
+After an expiry the app may not open until you trust the developer once more on the phone:
 Settings → General → VPN & Device Management → your Apple ID → Trust. Until then Xcode says "the
-Developer App Certificate is not trusted". That tap is the only thing left for you to do.
+Developer App Certificate is not trusted". The certificate itself hasn't changed (it lasts a year);
+only the 7-day profile is new. On iOS 18 an expired reinstall opened right away; since iOS 26 every
+renewal so far has asked for this tap. It's the only thing left for you to do.
 
 The first real renewal (December 2026): the signature expired at 16:29, cron pressed ▶ at 16:30,
 and 18 seconds later the phone was signed for another 7 days.
