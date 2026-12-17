@@ -163,8 +163,9 @@ still waits for the expiry.
 
 ## Bonus: a little popup
 
-`pawpress popup` shows a small Liquid Glass card on the Mac's screen and prints the button you
-click. An agent can say "it's on your phone", or ask you something with a couple of buttons:
+`pawpress popup` lets the agent on the server ask you something on your Mac: a small Liquid Glass
+card with a line of text and a few buttons. The button you click goes back to the agent, so it can
+carry on without you typing in the terminal:
 
 ```sh
 $ pawpress popup "It's on your phone. Take a look?" "Looked" "Later"
@@ -172,7 +173,7 @@ Looked
 ```
 
 The first time, it's built on the Mac in a few seconds. If nobody clicks (5 minutes by default,
-`--timeout` to change) or you press Esc, it prints nothing and exits with 3. `--title` changes the
+`--timeout` to change) or you press Esc, the agent gets nothing back (exit code 3). `--title` changes the
 small line on top. Needs macOS 26.
 
 ## For Claude Code
