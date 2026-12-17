@@ -142,11 +142,15 @@ phone is around, it presses ▶ once. Let cron run it every 15 minutes:
 
 The expiry is remembered on the server, so until it passes the Mac isn't touched at all. After
 that, if the Mac is asleep or the phone is away, the round is skipped and the next one tries again. To
-hear when it's done, set `PAWPRESS_NOTIFY` in the config, e.g. to send yourself a push. Afterwards
-the phone may ask you to verify the developer: Settings → General → VPN & Device Management.
+hear when it's done, set `PAWPRESS_NOTIFY` in the config, e.g. to send yourself a push.
 Renewal installs whatever code is on the Mac at that moment.
 
-(Just written; it hasn't met a real expiry yet.)
+A renewal comes with a new certificate, so the app won't open until you trust it once on the phone:
+Settings → General → VPN & Device Management → your Apple ID → Trust. Until then Xcode says "the
+Developer App Certificate is not trusted". That tap is the only thing left for you to do.
+
+The first real renewal (December 2026): the signature expired at 16:29, cron pressed ▶ at 16:30,
+and 18 seconds later the phone was signed for another 7 days.
 
 ## Bonus: a little popup
 
