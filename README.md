@@ -154,6 +154,13 @@ phone: Settings → General → VPN & Device Management → your Apple ID → Tr
 year); only the 7-day profile was new. Whether every renewal asks for this, we don't know yet: so
 far it's one renewal, on iOS 26.
 
+To renew before it expires (say, before a few days away from the Mac): on the Mac, move the profile
+out of `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`, then run `pawpress phone`. Xcode
+asks Apple for a new one and the 7 days start over. We've tried this once (December 2026, Xcode 26):
+the app hadn't expired yet, and it didn't ask to trust the developer. The phone had a proxy on and
+asked to verify; with the proxy off, the app opened. `pawpress renew --force` won't do this: it
+still waits for the expiry.
+
 ## Bonus: a little popup
 
 `pawpress popup` shows a small Liquid Glass card on the Mac's screen and prints the button you

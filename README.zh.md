@@ -124,6 +124,8 @@ pawpress phone
 
 第一次真的续签以后，app 先打不开，在手机上又点了一次信任才好：设置 → 通用 → VPN 与设备管理 → 你的 Apple ID → 信任。没点之前，Xcode 说开发者证书不被信任（Developer App Certificate is not trusted）。证书本身没换（一张管一年），换的只是 7 天的许可证。是不是每次续签都要点，还不知道：到现在只续过一次，在 iOS 26 上。
 
+想在到期前就续（比如要出门，几天碰不到 Mac）：在 Mac 上把 `~/Library/Developer/Xcode/UserData/Provisioning Profiles/` 里那张许可证挪走，再跑 `pawpress phone`。Xcode 会跟苹果要一张新的，7 天从这一刻重新算。我们只试过一次（2026 年 12 月，Xcode 26）：app 还没过期，续完没要信任；手机开着代理，弹了要验证，代理一关 app 就进去了。`pawpress renew --force` 做不了这个，它还是要等过期。
+
 ## 附赠：小弹窗
 
 `pawpress popup` 在 Mac 屏幕上弹一张液态玻璃小卡片，你点了哪个按钮，它就把那个按钮的字打出来。AI 装完可以说一声，要问你什么也能弹出来让你点：
